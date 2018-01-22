@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      Creating a site.properties file # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">Creating a site.properties file #</h1>
+  <h1 id="creating--a-siteproperties-file">Creating  a site.properties file</h1>
+
+<p>The site.properties file tells JPF at startup time where to look for installed projects, so that it can add classpaths accordingly without you having to type off your fingers. It is a normal <a href="http://en.wikipedia.org/wiki/.properties">Java properties</a> file, which supports a few additional things like key expansion.</p>
+
+<p>While you can tell JPF at startup time where to look for <code class="highlighter-rouge">site.properties</code>, we recommend using the default location, which is <strong><code class="highlighter-rouge">&lt;user.home&gt;/.jpf/site.properties</code></strong>. If you don’t know what value the standard Java system property <code class="highlighter-rouge">user.home</code> has on your machine, please run the attached Java program. On Unix systems, this is your home directory.</p>
+
+<p>Assuming that you installed your JPF projects under <code class="highlighter-rouge">&lt;user.home&gt;/projects/jpf</code>, a typical <code class="highlighter-rouge">site.properties</code> looks like this:</p>
+
+<pre><code class="language-{.bash}"># JPF site configuration
+
+jpf-core = ${user.home}/projects/jpf/jpf-core
+
+# numeric extension
+jpf-numeric = ${user.home}/projects/jpf/jpf-numeric
+
+# annotation-based program properties extension
+jpf-aprop = ${user.home}/projects/jpf/jpf-aprop
+
+extensions=${jpf-core},${jpf-aprop}
+
+#... and all your other installed projects
+</code></pre>
+
+<p>If you are a Windows user, and you want to enter absolute pathnames, don’t use unquoted backslashes ‘' since the <code class="highlighter-rouge">java.util.Properties</code> parser would interpret these as special chars (like <code class="highlighter-rouge">"\n"</code>). You can use ordinary slashes ‘/’ instead. To avoid drive letters, use system properties like <code class="highlighter-rouge">${user.home}</code>.</p>
+
+<p>A sample site.properties file is attached to this page. Note that the “<code class="highlighter-rouge">${..}</code>” terms are automatically expanded by JPF, i.e. you do not have to enter explicit paths.</p>
+
+<p>Each installed project is defined by a “<code class="highlighter-rouge">&lt;project-name&gt; = &lt;project-directory&gt;</code>” key/value pair. The project name is usually the same as the repository name.</p>
+
+<p>Note that we don’t require anymore that all projects are in the extensions list, <strong>but</strong> jpf-core (or wherever your JPF core classes are) now needs to be in there. In fact, you probably want to have only <code class="highlighter-rouge">jpf-core</code> in <code class="highlighter-rouge">extensions</code>, and use the <code class="highlighter-rouge">@using &lt;project-name&gt;</code> for the other ones from either your project properties (jpf.properties, for project dependencies) or - usually - from your application properties (*.jpf) files. See <a href="../user/config">JPF configuration</a> for details.</p>
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>

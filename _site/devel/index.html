@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      JPF Developer Guide # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">JPF Developer Guide #</h1>
+  <h1 id="jpf-developer-guide">JPF Developer Guide</h1>
+
+<p>From the previous two sections, you have learned that JPF has one recurring, major theme: it is not a monolithic system, but rather a configured collection of components that implement different functions like state space search strategies, report generation and much more. Being adaptive is JPF’s answer to the scalability problem of software model checking.</p>
+
+<p>This not only makes JPF a suitable system for research, but chances are that if are you serious enough about JPF application, you sooner or later end up extending it. This section includes the following topics which describe the different mechanisms that can be used to extend JPF.</p>
+
+<ul>
+  <li><a href="design">Top-level design</a></li>
+  <li>Key mechanisms, such as
+    <ul>
+      <li><a href="choicegenerator">ChoiceGenerators</a></li>
+      <li><a href="partial_order_reduction">Partial order reduction</a></li>
+      <li><a href="attributes">Slot and field attributes</a></li>
+    </ul>
+  </li>
+  <li>Extension mechanisms, such as
+    <ul>
+      <li><a href="listener">Listeners</a></li>
+      <li><a href="design">Search Strategies</a></li>
+      <li><a href="mji">Model Java Interface (MJI)</a></li>
+      <li><a href="bytecode_factory">Bytecode Factories</a></li>
+    </ul>
+  </li>
+  <li>Common utility infrastructures, such as
+    <ul>
+      <li><a href="loggin">Logging system</a></li>
+      <li><a href="report">Reporting system</a></li>
+    </ul>
+  </li>
+  <li><a href="embedded">Running JPF from within your application</a></li>
+  <li><a href="jpf_tests">Writing JPF tests</a></li>
+  <li><a href="coding_conventions">Coding conventions</a></li>
+  <li><a href="eclipse_plugin_update">Hosting an Eclipse plugin update site</a></li>
+</ul>
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      JPF Top-level Design # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">JPF Top-level Design #</h1>
+  <h1 id="jpf-top-level-design">JPF Top-level Design</h1>
+
+<p>JPF was designed around two major abstractions: (1) the <em>VM</em>, and (2) the <em>Search</em> component.</p>
+
+<h2 id="virtual-machine-vm">Virtual Machine (VM)</h2>
+
+<p>The VM is the state generator. By executing bytecode instructions, the VM generates state representations that can be</p>
+
+<ul>
+  <li>checked for equality (if a state has been visited before)</li>
+  <li>queried (thread states, data values etc.)</li>
+  <li>stored</li>
+  <li>restored</li>
+</ul>
+
+<p>The main VM parameterizations are classes that implement the state management (matching, storing, backtracking). Most of the execution scheme is delegated to <code class="highlighter-rouge">SystemState</code>, which in turn uses <code class="highlighter-rouge">Scheduler</code>  to generate scheduling sequences of interest.</p>
+
+<p>There are three key methods of the VM employed by the Search component:</p>
+
+<ul>
+  <li><code class="highlighter-rouge">forward</code> - generate the next state, report if the generated state has a successor. If yes, store on a backtrack stack for efficient restoration.</li>
+  <li><code class="highlighter-rouge">backtrack</code> - restore the last state on the backtrack stack</li>
+  <li><code class="highlighter-rouge">restoreState</code> - restore an arbitrary state (not necessarily on the backtrack stack)</li>
+</ul>
+
+<p><img src="/graphics/jpf-abstractions.svg" alt="Figure: JPF top-level design" />{align=center width=720}</p>
+
+<h2 id="search-strategy">Search Strategy</h2>
+
+<p>At any state, the Search component is responsible for selecting the next state from which the VM should proceed, either by directing the VM to generate the next state (<code class="highlighter-rouge">forward</code>), or by telling it to backtrack to a previously generated one (<code class="highlighter-rouge">backtrack</code>). The Search component works as a driver for the VM.</p>
+
+<p>The Search component can be configured to check for certain properties by evaluating property objects (e.g. <code class="highlighter-rouge">NotDeadlockedProperty</code>, <code class="highlighter-rouge">NoAssertionsViolatedProperty</code>).</p>
+
+<p>The object encapsulating this component includes a search method which implements a strategy used to traverse the state space. The state space exploration continues until it is completely explored, or a property violation is found.
+ The Search component can be configured to use different strategies, such as depth-first search (<code class="highlighter-rouge">DFSearch</code>), and priority-queue based search that can be parameterized to do various search types based on selecting the most interesting state out of the set of all successors of a given state (<code class="highlighter-rouge">HeuristicSearch</code>).</p>
+
+<h2 id="package-structure">Package Structure</h2>
+
+<p>The implementation of the JPF core is partitioned into the following packages:</p>
+
+<h3 id="govnasajpf"><code class="highlighter-rouge">gov.nasa.jpf</code></h3>
+<p>The main responsibility of this package is configuration and instantiation of the core JPF objects, namely the Search and VM. The configuration itself is encapsulated by the <code class="highlighter-rouge">Config</code> class, which contains various methods to create objects or read values from a hierarchy of property files and command line options (see Configuring JPF Runtime Options). Beyond the configuration, the JPF object has little own functionality. It is mainly a convenience construct to start JPF from inside a Java application without having to bother with its complex configuration.</p>
+
+<h3 id="govnasajpfvm"><code class="highlighter-rouge">gov.nasa.jpf.vm</code></h3>
+<p>This package constitutes the main body of the core code, including the various constructs that implement the Java state generator. Conceptually, the major class is VM, but again this class delegates most of the work to a set of second level classes that together implement the major functionality of JPF. These classes can be roughly divided into three categories:</p>
+
+<p>(1) class management - classes are encapsulated by <code class="highlighter-rouge">ClassInfo</code> which mostly includes invariant information about fields and methods captured by <code class="highlighter-rouge">FieldInfo</code> and <code class="highlighter-rouge">MethodInfo</code>, respectively.</p>
+
+<p>(2) object model - all object data in JPF is stored as integer arrays encapsulated by <code class="highlighter-rouge">Fields</code> objects. The execution specific lock state of objects is captured by <code class="highlighter-rouge">Monitor</code> instances. <code class="highlighter-rouge">Fields</code> and <code class="highlighter-rouge">Monitor</code> instances together form the objects, which are stored as <code class="highlighter-rouge">ElementInfo</code>. The heap contains a dynamic array of <code class="highlighter-rouge">ElementInfo</code> objects where the array indices being used as object reference values</p>
+
+<p>(3) bytecode execution - the execution of bytecode instructions is performed through a collaboration of <code class="highlighter-rouge">SystemState</code> and <code class="highlighter-rouge">ThreadInfo</code>, which is also delegated to policy objects implementing the partial order reduction (POR). It starts with the <code class="highlighter-rouge">VM</code> object calling <code class="highlighter-rouge">SystemState.nextSuccessor()</code>, which descends into <code class="highlighter-rouge">ThreadInfo.executeStep()</code> (together, these two methods encapsulate the on-the-fly POR), which in turn calls <code class="highlighter-rouge">ThreadInfo.executeInstruction()</code> to perform the bytecode execution.
+The actual execution is again delegated to bytecode specific Instruction instances that per default reside in a sub-package <code class="highlighter-rouge">gov.nasa.jpf.vm.bytecode</code> (the set of bytecode classes to use can be configured via a <code class="highlighter-rouge">InstructionFactory</code> class which allows the user to define a different execution semantics)</p>
+
+<h3 id="govnasajpfsearch"><code class="highlighter-rouge">gov.nasa.jpf.search</code></h3>
+<p>This package is relatively small and mainly contains the <code class="highlighter-rouge">Search</code> class, which is an abstract base for search policies. The major method that encapsulates the policy is <code class="highlighter-rouge">Search.search()</code>, which is the VM driver (that calls the methods<code class="highlighter-rouge">forward</code>, <code class="highlighter-rouge">backtrack</code> and <code class="highlighter-rouge">restore</code>). This package also contains the plain-vanilla depth-first search policy <code class="highlighter-rouge">DFSearch</code>.
+More policies can be found in the sub-package <code class="highlighter-rouge">gov.nasa.jpf.search.heuristic</code>, which uses a <code class="highlighter-rouge">HeuristicSearch</code> class in conjunction with configurable heuristic objects to prioritize a queue of potential successor states.</p>
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      Bytecode Factories # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">Bytecode Factories #</h1>
+  <h1 id="bytecode-factories">Bytecode Factories</h1>
+<p>Normally, a VM defines the semantics of it’s programming language. In case of Java, the corresponding instruction set represents a multi-threaded stack machine, where values are kept on the heap, or inside of local and/or operand slots within stack frames. The effect of Java bytecode instructions with respect to heap, locals and operands are described in <a href="http://java.sun.com/docs/books/jvms/second_edition/html/VMSpecTOC.doc.html/">Sun’s Java virtual machine specifications</a>.
+JPF is different. The VM of JPF and its associated constructs like <code class="highlighter-rouge">ThreadInfo</code>, <code class="highlighter-rouge">ClassInfo</code>, <code class="highlighter-rouge">ElementInfo</code> etc. provide all the necessary means to implement a normal Java interpreter. However, JPF delegates the use of these means to the instructions. Every bytecode that gets executed by JPF is represented by a corresponding <code class="highlighter-rouge">Instruction</code> object, which normally gets instantiated during class load time. The <code class="highlighter-rouge">Instruction</code> classes of the standard execution mode can be found in package <code class="highlighter-rouge">gov.nasa.jpf.jvm.bytecode</code>.</p>
+
+<p>When it comes to executing a bytecode, the VM simply calls the <code class="highlighter-rouge">execute()</code> method of this <code class="highlighter-rouge">Instruction</code> instance. The implementation of this method defines the execution semantics.</p>
+
+<p>The trick is now that JPF uses a configurable <a href="http://en.wikipedia.org/wiki/Abstract_factory_pattern">abstract factory</a> to choose and instantiate the <code class="highlighter-rouge">Instruction</code> classes. By providing your own concrete <code class="highlighter-rouge">InstructionFactory</code>, together with a set of related <code class="highlighter-rouge">Instruction</code> classes, you can change the execution semantics of Java.</p>
+
+<p><img src="/graphics/bc-factory.svg" alt="Figure: Bytecode Factories" />{align=center width=850}</p>
+
+<h2 id="usages">Usages</h2>
+
+<p>Why would it be useful to change the standard semantics? One reason is to extend normal semantics with additional checks. For example, this is performed by the JPF extension jpf-numeric which overrides numeric bytecode classes with versions that check for over-/underflow and silent NaN propagation (among other things). A much more involved example is the JPF extension jpf-symbc, which implements a symbolic execution mode for Java, e.g. to automatically generate test cases based on the program structure of an application. It does so by overriding branch instructions, turning them into state space branches represented by their own <a href="choicegenerator">ChoiceGenerators</a>, collecting the path conditions on the way, and feeding them to an external SAT solver.</p>
+
+<h2 id="implementation">Implementation</h2>
+
+<p>Since there is a large number of Java bytecode instructions, it would be tedious having to implement all 250+ Instruction classes in order to override just a couple of them. You can reduce the effort in three ways:</p>
+
+<h3 id="genericinstructionfactory">GenericInstructionFactory</h3>
+
+<p>Using the <code class="highlighter-rouge">GenericInstructionFactory</code> as a base class for your <code class="highlighter-rouge">InstructionFactory</code>. This only requires you to specify an alternative package where your bytecode classes reside, together with the set of bytecodes that should be overridden. The resulting code can be quite short, as can be seen in the <em>numeric</em> extension example:</p>
+
+<pre><code class="language-{.java}">public class NumericInstructionFactory extends GenericInstructionFactory {
+ 
+  // which bytecodes do we replace
+  static final String[] BC_NAMES = {
+    "DCMPG", "DCMPL",  "DADD", "DSUB", "DMUL", "DDIV",
+    "FCMPG", "FCMPL",  "FADD", "FSUB", "FMUL", "FDIV",
+                       "IADD", "ISUB", "IMUL", "IDIV",  "IINC", 
+                       "LADD", "LSUB", "LMUL", "LDIV"   
+  };
+  
+  // where do they reside
+  protected static final String BC_PREFIX = "gov.nasa.jpf.numeric.bytecode.";
+  
+  // what classes should use them
+  protected static final String[] DEFAULT_EXCLUDES = { "java.*", "javax.*" };
+  
+  public  NumericInstructionFactory (Config conf){    
+    super(conf, BC_PREFIX, BC_NAMES, null, DEFAULT_EXCLUDES);
+    
+    NumericUtils.init(conf);
+  }
+}
+</code></pre>
+
+<h3 id="super-delegation">Super Delegation</h3>
+
+<p>You can derive your overriding bytecode classes from the ones in <code class="highlighter-rouge">gov.nasa.jpf.jvm.bytecode</code>. If you just want to add some checks before or after performing the “normal” operation, you can use the standard <code class="highlighter-rouge">Instruction</code> classes as base classes, and call <code class="highlighter-rouge">super.execute(..)</code> from within your derived classes.</p>
+
+<h3 id="attributes">Attributes</h3>
+
+<p>As your execution semantics get more complex, you probably need to store and restore additional information that is associated with variables. JPF provides an automatically managed <a href="attributes">attribute system</a> for this purpose. You can attach objects to locals, operands and fields, and JPF takes care of propagating these attribute objects whenever it manipulates stackframes or heap objects.</p>
+
+<h2 id="configuration">Configuration</h2>
+
+<p>Configuring your bytecode factory just requires one JPF property, e.g.</p>
+
+<pre><code class="language-{.bash}">vm.insn_factory.class = gov.nasa.jpf.numeric.NumericInstructionFactory
+</code></pre>
+
+<p>which can be either done from the command line or from within a *.jpf property file</p>
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>

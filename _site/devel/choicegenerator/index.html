@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      ChoiceGenerators # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">ChoiceGenerators #</h1>
+  <h1 id="choicegenerators">ChoiceGenerators</h1>
+
+<p>The goal of every model checker is to check if certain properties hold in states of the system under test. The way that choices are computed is a fundamental part of model checking, since they determine which states are checked. We refer to the mechanism used by JPF to capture choices as ChoiceGenerators.</p>
+
+<p>ChoiceGenerators can be approached from an application perspective, or from the JPF implementation perspective. In this section, we cover both perspectives.</p>
+
+<h2 id="motivation">Motivation</h2>
+
+<p>Whenever the model checker reaches non-determinism in code, it needs to compute choices. Non-determinism can be due to thread scheduling or non-deterministic data acquisitions. Here, we present an example including data non-determinism to justify our implementation approach. JPF provides support for “random” data acquisition, using the interface <code class="highlighter-rouge">gov.nasa.jpf.jvm.Verify</code>.</p>
+
+<pre><code class="language-{.java}">...
+boolean b = Verify.getBoolean(); // evaluated by JPF for both `true` and `false`
+...
+</code></pre>
+
+<p>This worked nicely for small sets of choice values (such as <code class="highlighter-rouge">{true,false}</code> for boolean), but the mechanism for enumerating all choices from a type specific interval becomes already questionable for large intervals (e.g. <code class="highlighter-rouge">Verify.getInt(0,10000)</code>), and fails completely if the data type does not allow finite choice sets at all (such as floating point types):</p>
+
+<p><img src="/graphics/cg-motivation.svg" alt="Figure 1: Motivation behind ChoiceGenerator" />{align=center width=750}</p>
+
+<p>To handle this case, we have to leave the ideal world of model checking (that considers all possible choices), and make use of what we know about the real world - we have to use heuristics to make the set of choices finite and manageable. However, heuristics are application and domain specific, and it would be a bad idea to hardcode them into the test drivers we give JPF to analyze. This leads to a number of requirements for the JPF choice mechanism:</p>
+
+<ul>
+  <li>choice mechanisms have to be decoupled (i.e. thread choices should be independent of data choices, double choices from int choices etc.)</li>
+  <li>choice sets and enumeration should be encapsulated in dedicated, type specific objects. The VM should only know about the most basic types, and otherwise use a generic interface to obtain choices</li>
+  <li>selection of classes representing (domain specific) heuristics, and parametrization of ChoiceGenerator instances should be possible at runtime, i.e. via JPF’s configuration mechanism (properties)</li>
+</ul>
+
+<p>The diagram shown above depicts this with an example that uses a “randomly” chosen velocity value of type double. As an example heuristic we use a threshold model, i.e. we want to know how the system reacts below, at, and above a certain application specific value (threshold). We reduce an infinite set of choices to only three “interesting” ones. Of course, “interesting” is quite subjective, and we probably want to play with the values (delta, threshold, or even used heuristic) efficiently, without having to rebuild the application each time we run JPF.</p>
+
+<p>The code example does not mention the used <code class="highlighter-rouge">ChoiceGenerator</code> class (<code class="highlighter-rouge">DoubleThresholdGenerator</code>) at all, it just specifies a symbolic name <code class="highlighter-rouge">"velocity"</code>, which JPF uses to look up an associated class name from its configuration data (initialized via property files or the command line - see Configuring JPF Runtime Options). But it doesn’t stop there. Most heuristics need further parameterization (e.g. threshold, delta), and we provide that by passing the JPF configuration data into the <code class="highlighter-rouge">ChoiceGenerator</code> constructors (e.g. the <code class="highlighter-rouge">velocity.threshold</code> property). Each <code class="highlighter-rouge">ChoiceGenerator</code> instance knows its symbolic name (e.g. <code class="highlighter-rouge">"velocity"</code>), and can use this name to look up whatever parameters it needs.</p>
+
+<h2 id="the-jpf-perspective">The JPF Perspective</h2>
+
+<p>Having such a mechanism is nice to avoid test driver modification. But it would be much nicer to consistently use the same mechanism not just for data acquisition choices, but also scheduling choices (i.e. functionality that is not controlled by the test application). JPF’s ChoiceGenerator mechanism does just this, but in order to understand it from an implementation perspective we have to take one step back and look at some JPF terminology:</p>
+
+<p><img src="/graphics/cg-ontology.svg" alt="Figure 2: States, Transitions and Choices" />{align=center width=650}</p>
+
+<p><em>State</em> is a snapshot of the current execution status of the application (mostly thread and heap states), plus the execution history (path) that lead to this state. Every state has a unique id number. State is encapsulated in the <code class="highlighter-rouge">SystemState</code> instance (almost, there is some execution history which is just kept by the JVM object). This includes three components:</p>
+
+<ul>
+  <li>KernelState - the application snapshot (threads, heap)</li>
+  <li>trail - the last Transition (execution history)</li>
+  <li>current and next ChoiceGenerator - the objects encapsulating the choice enumeration that produces different transitions (but not necessarily new states)</li>
+</ul>
+
+<p><em>Transition</em> is the sequence of instructions that leads from one state to the next. There is no context switch within a transition, it’s all in the same thread. There can be multiple transitions leading out of one state (but not necessarily to a new state).</p>
+
+<p><em>Choice</em> is what starts a new transition. This can be a different thread (i.e. scheduling choice), or different “random” data value.</p>
+
+<p>In other words, possible existence of choices is what terminates the last transition, and selection of a choice value precludes the next transition. The first condition corresponds to creating a new <code class="highlighter-rouge">ChoiceGenerator</code>, and letting the <code class="highlighter-rouge">SystemState</code> know about it. The second condition means to query the next choice value from this <code class="highlighter-rouge">ChoiceGenerator</code> (either internally within the VM, or in an instruction or native method).</p>
+
+<h2 id="how-it-comes-to-life">How it comes to Life</h2>
+<p>With this terminology, we are ready to have a look at how it all works. Let’s assume we are in a transition that executes a <code class="highlighter-rouge">getfield</code> bytecode instruction (remember, JPF executes Java bytecode), and the corresponding object that owns this field is shared between threads. For simplicity’s sake, let’s further assume there is no synchronization when accessing this object, (or we have turned off the property <code class="highlighter-rouge">vm.sync_detection</code>). Let’s also assume there are other runnable threads at this point. Then we have a choice - the outcome of the execution might depend on the order in which we schedule threads, and hence access this field. There might be a data race.</p>
+
+<p><img src="/graphics/cg-sequence.svg" alt="Figure 3: ChoiceGenerator Sequence" />{align=center width=550}</p>
+
+<p>Consequently, when JPF executes this <code class="highlighter-rouge">getfield</code> instruction, the <code class="highlighter-rouge">gov.nasa.jpf.jvm.bytecode.GETFIELD.execute()</code> method does three things:</p>
+
+<ol>
+  <li>create a new <code class="highlighter-rouge">ChoiceGenerator</code> (<code class="highlighter-rouge">ThreadChoiceGenerator</code> in this case), that has all runnable threads at this point as possible choices</li>
+  <li>registers this <code class="highlighter-rouge">ChoiceGenerator</code> via calling <code class="highlighter-rouge">SystemState.setNextChoiceGenerator()</code></li>
+  <li>schedules itself for re-execution (just returns itself as the next instruction to execute within the currently running thread)</li>
+</ol>
+
+<p>At this point, JPF ends this transition (which is basically a loop inside <code class="highlighter-rouge">ThreadInfo.executeStep()</code>), stores a snapshot of the current State, and then starts the next transition (let’s ignore the search and possible backtracks for a moment). The <code class="highlighter-rouge">ChoiceGenerator</code> created and registered at the end of the previous transition becomes the new current <code class="highlighter-rouge">ChoiceGenerator</code>. Every state has exactly one current <code class="highlighter-rouge">ChoiceGenerator</code> object that is associated with it, and every transition has exactly one choice value of this <code class="highlighter-rouge">ChoiceGenerator</code> that kicks it off. Every transition ends in an instruction that produces the next <code class="highlighter-rouge">ChoiceGenerator</code>.</p>
+
+<p>The new transition is started by the <code class="highlighter-rouge">SystemState</code> by setting the previously registered <code class="highlighter-rouge">ChoiceGenerator</code> as the current one, and calling its <code class="highlighter-rouge">ChoiceGenerator.advance()</code> method to position it on its next choice. Then the <code class="highlighter-rouge">SystemState</code> checks if the current <code class="highlighter-rouge">ChoiceGenerator</code> is a scheduling point (just a <code class="highlighter-rouge">ThreadChoiceGenerator</code> used to encapsulate threads scheduling), and if so, it gets the next thread to execute from it (i.e. the <code class="highlighter-rouge">SystemState</code> itself consumes the choice). Then it starts the next transition by calling <code class="highlighter-rouge">ThreadInfo.executeStep()</code> on it.</p>
+
+<p>The <code class="highlighter-rouge">ThreadInfo.executeStep()</code> basically loops until an Instruction.execute() returns itself, i.e. has scheduled itself for re-execution with a new <code class="highlighter-rouge">ChoiceGenerator</code>. When a subsequent <code class="highlighter-rouge">ThreadInfo.executeStep()</code> re-executes this instruction (e.g. <code class="highlighter-rouge">GETFIELD.execute()</code>), the instruction notices that it is the first instruction in a new transition, and hence does not have to create a <code class="highlighter-rouge">ChoiceGenerator</code> but proceeds with it’s normal operations.</p>
+
+<p>If there is no next instruction, or the Search determines that the state has been seen before, the VM backtracks. The <code class="highlighter-rouge">SystemState</code> is restored to the old state, and checks for not-yet-explored choices of its associated ChoiceGenerator by calling <code class="highlighter-rouge">ChoiceGenerator.hasMoreChoices()</code>. If there are more choices, it positions the <code class="highlighter-rouge">ChoiceGenerator</code> on the next one by calling <code class="highlighter-rouge">ChoiceGenerator.advance()</code>. If all choices have been processed, the system backtracks again (until it’s first <code class="highlighter-rouge">ChoiceGenerator</code> is done, at which point we terminate the search).</p>
+
+<p><img src="/graphics/cg-impl.svg" alt="Figure 4: ChoiceGenerator Implementation" />{align=center width=850}</p>
+
+<p>The methods that create <code class="highlighter-rouge">ChoiceGenerators</code> have a particular structure, dividing their bodies into two parts:</p>
+
+<ol>
+  <li><em>top half</em> - (potentially) creates and registers a new <code class="highlighter-rouge">ChoiceGenerator</code>. This marks the end of a transition</li>
+  <li><em>bottom half</em> - which does the real work, and might depend on acquiring a new choice value. This is executed at the beginning of the next transition</li>
+</ol>
+
+<p>To determine which branch you are in, you can call <code class="highlighter-rouge">ThreadInfo.isFirstStepInsn()</code>. This will return <code class="highlighter-rouge">true</code> if the currently executed instruction is the first one in the transition, which corresponds to the <em>bottom half</em> mentioned above.</p>
+
+<p>The only difference between scheduling choices and data acquisition choices is that the first ones are handled internally by the VM (more specifically: used by the <code class="highlighter-rouge">SystemState</code> to determine the next thread to execute), and the data acquisition is handled in the bottom half of <code class="highlighter-rouge">Instruction.execute()</code>, native method, or listener callback method (in which case it has to acquire the current <code class="highlighter-rouge">ChoiceGenerator</code> from the <code class="highlighter-rouge">SystemState</code>, and then explicitly call <code class="highlighter-rouge">ChoiceGenerator.getNextChoice()</code> to obtain the choice value). For a real example, look at the <code class="highlighter-rouge">JPF.gov_nasa_jpf_jvm_Verify.getBoolean()</code> implementation.</p>
+
+<p>As an implementation detail, creation of scheduling points are delegated to a <code class="highlighter-rouge">Scheduler</code> instance, which encapsulates a scheduling policy by providing a consistent set of <code class="highlighter-rouge">ThreadChoiceGenerators</code> for the fixed number of instructions that are scheduling relevant (<code class="highlighter-rouge">monitor_enter</code>, synchronized method calls, <code class="highlighter-rouge">Object.wait()</code> etc.). Clients of this <code class="highlighter-rouge">Scheduler</code> therefore have to be aware of that the policy object might not return a new <code class="highlighter-rouge">ChoiceGenerator</code>, in which case the client directly proceeds with the bottom half execution, and does not break the current transition.</p>
+
+<p>The standard classes and interfaces for the ChoiceGenerator mechanism can be found in package <code class="highlighter-rouge">gov.nasa.jpf.vm</code>, and include:</p>
+
+<ul>
+  <li><code class="highlighter-rouge">ChoiceGenerator</code></li>
+  <li><code class="highlighter-rouge">BooleanChoiceGenerator</code></li>
+  <li><code class="highlighter-rouge">IntChoiceGenerator</code></li>
+  <li><code class="highlighter-rouge">DoublechoiceGenerator</code></li>
+  <li><code class="highlighter-rouge">ThreadChoiceGenerator</code></li>
+  <li><code class="highlighter-rouge">SchedulingPoint</code></li>
+  <li><code class="highlighter-rouge">SchedulerFactory</code></li>
+  <li><code class="highlighter-rouge">DefaultSchedulerFactory</code></li>
+</ul>
+
+<p>Concrete implementations can be found in package <code class="highlighter-rouge">gov.nasa.jpf.vm.choice</code>, and include classes like:</p>
+
+<ul>
+  <li><code class="highlighter-rouge">IntIntervalGenerator</code></li>
+  <li><code class="highlighter-rouge">IntChoiceFromSet</code></li>
+  <li><code class="highlighter-rouge">DoubleChoiceFromSet</code></li>
+  <li><code class="highlighter-rouge">DoubleThresholdGenerator</code></li>
+  <li><code class="highlighter-rouge">ThreadChoiceFromSet</code></li>
+</ul>
+
+<p>As the number of useful generic heuristics increases, we expect this package to be expanded.</p>
+
+<h2 id="cascaded-choicegenerators">Cascaded ChoiceGenerators</h2>
+<p>There can be more than one <code class="highlighter-rouge">ChoiceGenerator</code> object associated with a transition. Such ChoiceGenerators are referred to as <em>cascaded</em>, since they give us a set of choice combinations for such transitions.</p>
+
+<p>For example, assume that we want to create a listener that perturbs certain field values, i.e. it replaces the result operand that is pushed by a <code class="highlighter-rouge">getfield</code> instruction. This is easy to do from a listener, but the VM (more specifically our on-the-fly <a href="partial_order_reduction">partial order reduction</a>) might already create a <code class="highlighter-rouge">ThreadChoiceGenerator</code> (scheduling point) for this <code class="highlighter-rouge">getfield</code> if it refers to a shared object, and the instruction might cause a data race. Without cascaded <code class="highlighter-rouge">ChoiceGenerators</code> we could only have the perturbation listener <strong>or</strong> the race detection, but not both. This is clearly a limitation we want to overcome, since you might not even know when JPF - or some of the other <a href="listener">listeners</a> or <a href="bytecode_factory">bytecode_factories</a> - create <code class="highlighter-rouge">ChoiceGenerators</code> that would collide with the ones you want to create in your listener.</p>
+
+<p>Using cascaded ChoiceGenerators requires little more than what we have already seen above. It only involves changes to two steps:</p>
+
+<ol>
+  <li>ChoiceGenerator creation - you need to identify <code class="highlighter-rouge">ChoiceGenerators</code> with a <code class="highlighter-rouge">String</code> id. We can’t use the type of the <code class="highlighter-rouge">ChoiceGenerator</code> - or it’s associated choice type - to identify a particular instance, since different listeners might use different <code class="highlighter-rouge">ChoiceGenerator</code> instances of same types for different purposes. Resolving through unique types would throw us back to where we would have to know about all the other <code class="highlighter-rouge">ChoiceGenerators</code> created by all the other JPF components. We can’t use the associated instruction either, because the whole point is that we can have more than one <code class="highlighter-rouge">ChoiceGenerator</code> for each of them. So we have to give our <code class="highlighter-rouge">ChoiceGenerator</code> instances names when we create them, as in</li>
+</ol>
+
+<pre><code class="language-{.java}">...
+IntChoiceFromSet cg = new IntChoiceFromSet("fieldPerturbator", 42, 43);
+</code></pre>
+
+<p>The name should be reasonably unique, describing the context in which this choice is used. Don’t go with “generic” names like “myChoice”. In case of doubt, use the method name that creates the <code class="highlighter-rouge">ChoiceGenerator</code>. The reason why we need the <em>id</em> in the first place is that we later-on want to be able to retrieve a specific instance. Which brings us to:</p>
+
+<ol>
+  <li>ChoiceGenerator retrieval - at some point we want to process the choice (usually within the <em>bottom half</em> of the method that created the <code class="highlighter-rouge">ChoiceGenerator</code>), so we need to tell JPF all we know about the <code class="highlighter-rouge">ChoiceGenerator</code> instance, namely id and type. The simple <code class="highlighter-rouge">SystemState.getChoiceGenerator()</code> we used above will only give us the last registered one, which might or might not be the one we registered ourselves. Retrieval is done with a new method <code class="highlighter-rouge">SystemState.getCurrentChoiceGenerator(id,cgType)</code>, which in the above case would look like:</li>
+</ol>
+
+<pre><code class="language-{.java}">...
+IntChoiceFromSet cg = systemState.getCurrentChoiceGenerator("fieldPerturbator", IntChoiceFromSet.class);
+assert cg != null : "required IntChoiceGenerator not found";
+...
+</code></pre>
+
+<p>This method returns <code class="highlighter-rouge">null</code> if there is no <code class="highlighter-rouge">ChoiceGenerator</code> of the specified id and type associated with the currently executed instruction. If this is the bottom half of a method that created the instance, this is most likely an error condition that should be checked with an assertion. If the retrieval is in another method, existence of such a <code class="highlighter-rouge">ChoiceGenerator</code> instance could be optional and you therefore have it checked in an `if (cg != null) {..}’ expression.</p>
+
+<p>This is all there is to it in case you don’t refer to a particular execution state of an instruction. As an example, assume that you want to add some int choices on top of each <code class="highlighter-rouge">Verify.getInt(..)</code> call. Your listener would look like this:</p>
+
+<pre><code class="language-{.java}">  @Override
+  public void instructionExecuted(VM vm, ThreadInfo ti, Instruction nextInsn, Instruction executedInsn) {
+    SystemState ss = vm.getSystemState();
+
+    if (executedInsn instanceof EXECUTENATIVE) { // break on method call
+      EXECUTENATIVE exec = (EXECUTENATIVE) executedInsn;
+
+      if (exec.getExecutedMethodName().equals("getInt")){ // Verify.getInt(..) - this insn did create a CG on its own
+        if (!ti.isFirstStepInsn()){ // top half - first execution
+          IntIntervalGenerator cg = new IntIntervalGenerator("instrumentVerifyGetInt", 3,4);
+          ss.setNextChoiceGenerator(cg);
+          ...
+
+        } else { // bottom half - re-execution at the beginning of the next transition
+          IntIntervalGenerator cg = ss.getCurrentChoiceGenerator("instrumentVerifyGetInt", IntIntervalGenerator.class);
+          assert cg != null : "no 'instrumentVerifyGetInt' IntIntervalGenerator found";
+          int myChoice = cg.getNextChoice();
+          ... // process choice
+        }
+      }
+    }
+  }
+</code></pre>
+
+<p>Sometimes what you do with your choice depends on the execution state of the instruction this <code class="highlighter-rouge">ChoiceGenerator</code> was created for, and you have to be aware of that the instruction might get re-executed (e.g. after processing the top half of another <code class="highlighter-rouge">ChoiceGenerator</code> creating method) before it has done what you depend on for your local choice processing. Consider our previous example of the field perturbation. Simply speaking, all we want to do in our listener is just swap operand stack values after a certain <code class="highlighter-rouge">getfield</code>. However, the partial order reduction of the VM might get in our way because it reschedules the instruction <em>before</em> it pushes the value if execution of this instruction might constitute a data race, and therefore required creation of a <code class="highlighter-rouge">ThreadChoiceGenerator</code> instance. What is worse is that the VM might do this conditionally - if there is only one runnable thread, there is no need for a scheduling point since there can’t be a data race. Our own perturbator listener has to account for all that. Luckily, we can use <code class="highlighter-rouge">SystemState.getCurrentChoiceGenerator(id,type)</code> to unify all these cases, and we just have to restore execution state in case we want to re-execute the instruction ourselves. Here is an example:</p>
+
+<pre><code class="language-{.java}">  @Override
+  public void instructionExecuted(VM vm, ThreadInfo ti, Instruction nextInsn, Instruction executedInsn) {
+    SystemState ss = vm.getSystemState();
+
+    if (executedInsn instanceof GETFIELD){
+      GETFIELD getInsn = (GETFIELD) executedInsn;
+      FieldInfo fi = getInsn.getFieldInfo();
+      if (fi.getName().equals("perturbedFieldName")){
+
+        IntChoiceFromSet cg = ss.getCurrentChoiceGenerator("fieldReplace", IntChoiceFromSet.class);
+        StackFrame frame = ti.getModifiableTopFrame();
+        if (cg == null){
+
+          // we might get here after a preceding rescheduling exec, i.e.
+          // partial execution (with successive re-execution), or after
+          // non-rescheduling exec has been completed (only one runnable thread).
+          // In the first case we have to restore the operand stack so that
+          // we can re-execute
+          if (!ti.willReExecuteInstruction()){
+            // restore old operand stack contents
+            frame.pop();
+            frame.push(getInsn.getLastThis());
+          }
+
+          cg = new IntChoiceFromSet("fieldReplace", 42, 43);
+          ss.setNextChoiceGenerator(cg);
+          ti.reExecuteInstruction();
+
+        } else {
+          int v = cg.getNextChoice();
+          int n = frame.pop();
+          frame.push(v);
+        }
+      }
+    }
+  }
+</code></pre>
+
+<p>These examples show you that at the beginning of each transition, there is a choice value for all the cascaded <code class="highlighter-rouge">ChoiceGenerators</code> associated with it. If you would add <code class="highlighter-rouge">choiceGeneratorAdvanced()</code> notifications to your listener, you would also see that JPF processes all related choice combinations.</p>
+
+<p>If you really want to see the context, there are a number of additional methods in <code class="highlighter-rouge">SystemState</code> that might help you:</p>
+
+<ul>
+  <li><code class="highlighter-rouge">getChoiceGenerator()</code> - returns only the last registered one</li>
+  <li><code class="highlighter-rouge">getChoiceGenerators()</code> - returns an array of all <code class="highlighter-rouge">ChoiceGenerators</code> in the current execution path</li>
+  <li><code class="highlighter-rouge">getLastChoiceGeneratorOfType(cgType)</code> - returns the last registered <code class="highlighter-rouge">ChoiceGenerator</code> in the path that is of the specified type</li>
+  <li><code class="highlighter-rouge">getCurrentChoiceGenerators()</code> - returns array of all cascaded <code class="highlighter-rouge">ChoiceGenerators</code> associated with the current transition</li>
+  <li><code class="highlighter-rouge">getCurrentChoiceGenerator(id)</code> - returns last registered <code class="highlighter-rouge">ChoiceGenerator</code> of cascade with specified <em>id</em></li>
+  <li><code class="highlighter-rouge">getCurrentChoiceGenerator(id,cgType)</code> - our workhorse: last registered <code class="highlighter-rouge">ChoiceGenerator</code> of cascade with specified <em>id</em> and <em>cgType</em> (which can be a supertype of the actual one)</li>
+  <li>etc.</li>
+</ul>
+
+<p>How does the system detect if a <code class="highlighter-rouge">ChoiceGenerator</code> is cascaded or not? Very simple - within <code class="highlighter-rouge">SystemState.setNextChoiceGenerator(cg)</code>, we just check if <code class="highlighter-rouge">SystemState</code> already had a registered next <code class="highlighter-rouge">ChoiceGenerator</code>, and if so, we set a cascaded attribute for this one. Other than that, we just maintain normal linear <code class="highlighter-rouge">ChoiceGenerator</code> linkage, which is accessible through <code class="highlighter-rouge">ChoiceGenerator.getPreviousChoiceGenerator()</code>. If you want to iterate through a cascade yourself, use the <code class="highlighter-rouge">ChoiceGenerator.getCascadedParent()</code> method, which returns <code class="highlighter-rouge">null</code> if there is none. Just be aware of that the last registered <code class="highlighter-rouge">ChoiceGenerator</code> (i.e. what <code class="highlighter-rouge">SystemState.getChoiceGenerator()</code> returns) does <em>not</em> have the cascaded attribute set (i.e. <code class="highlighter-rouge">ChoiceGenerator.isCascaded()</code> returns <code class="highlighter-rouge">false</code>).</p>
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>

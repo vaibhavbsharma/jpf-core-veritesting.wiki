@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      Understanding JPF Output # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">Understanding JPF Output #</h1>
+  <h1 id="understanding-jpf-output">Understanding JPF Output</h1>
+
+<p>There are three different ways a JPF run can produce output, each of them with a different purpose, but all controlled by the <a href="config">general JPF configuration mechanism</a>:</p>
+
+<ol>
+  <li>
+    <p>System under test output - what is the SUT doing?\</p>
+  </li>
+  <li>
+    <p>JPF logging - what is JPF doing?\</p>
+  </li>
+  <li>
+    <p>JPF reporting system - what is the result of the JPF run?\</p>
+  </li>
+</ol>
+
+<h2 id="system-under-test-output">System Under Test Output</h2>
+
+<p>This is the most simple form of output, which usually just consists of <code class="highlighter-rouge">System.out.println(..)</code> calls embedded in the application code. There is only one caveat - since this is executed by JPF as part of the application, the same print statement might be executed several times:</p>
+
+<pre><code class="language-{.java}">public class MyApplication ..{
+    ...
+    boolean cond = Verify.getBoolean();
+    System.out.println("and the cond is: " + cond);
+    ...
+}
+</code></pre>
+
+<p>will produce</p>
+
+<div class="highlighter-rouge"><div class="highlight"><pre class="highlight"><code>...
+and the cond is: true
+...
+and the cond is: false
+...
+</code></pre></div></div>
+
+<p>The second execution of the print statement is of course preceded by a backtrack operation of JPF (the <code class="highlighter-rouge">Verify.getBoolean()</code> statement has two choices <code class="highlighter-rouge">{true,false}</code>), but the backtracking might not be visible, e.g. when running without the <code class="highlighter-rouge">ExecTracker</code> or <code class="highlighter-rouge">ChoiceTracker</code> listeners.</p>
+
+<p>Since it can be sometimes confusing to see the same output twice without knowing if there is an iteration in the application, or JPF did backtrack between executions, there are two configuration options to control the output behavior:</p>
+
+<p><code class="highlighter-rouge">vm.tree_output = {true|false}</code> - means output is shown on the console each time a print statement is executed. This corresponds to the above example, and is the default behavior.</p>
+
+<p><code class="highlighter-rouge">vm.path_output = {true|false}</code> - will not immediately print the output on the console, but store in the path for subsequent processing once JPF terminates (if the <em>output</em> topic is specified - see below). This should produce the same output as running the test application on a normal JVM.</p>
+
+<h2 id="logging">Logging</h2>
+
+<p>This is a more interesting form of JPF output, primarily intended to show what JPF does internally. For this purpose, it has to support various levels of details, ranging from severe errors to fine grained logging of JPF operations.</p>
+
+<p>JPF’s logging mechanism does not reinvent the wheel, it piggybacks on the standard java.util.logging infrastructure. While this means it would be possible to use customized LogHandlers and Formatters (e.g. to log in XML format), there are specialized JPF incarnations of these classes, mainly to enable logging configuration via the standard JPF configuration mechanism rather than system properties.</p>
+
+<p>Using the JPF Logging involves two aspects: (1) controlling log output destination, and (2) setting log levels. Both are done with JPF property files.</p>
+
+<p>To set the default log level, use the <code class="highlighter-rouge">log.level</code> property (the supported levels being <em>severe,warning,info,fine,finer,finest</em>)</p>
+
+<p>If you want to log to a different console that possibly even runs on a remote machine, use the gov.nasa.jpf.tools.LogConsole on the machine that should display the log messages:</p>
+
+<pre><code class="language-{.bash}">$ java gov.nasa.jpf.tools.LogConsole &lt;port&gt;
+</code></pre>
+
+<p>Then start JPF on the test machine, specifying where the log output should go:</p>
+
+<pre><code class="language-{.bash}">$ jpf +log.output=&lt;host&gt;:&lt;port&gt; ... MyTestApp
+</code></pre>
+
+<p>The default host is “localhost”, default port is 20000. If these are suitable settings, you can start the <code class="highlighter-rouge">LogConsole</code> without parameters, and just specify <code class="highlighter-rouge">+log.output=socket</code> when running JPF.</p>
+
+<p>If you develop your own JPF classes, please also check the <a href="../devel/logging">JPF logging API</a> page.</p>
+
+<h2 id="reports">Reports</h2>
+
+<p>The JPF reporting system is used to show the outcome of a JPF run, to report property violations, print traces, show statistics and much more. This is in a way the most important part of the JPF user interface, and might involve various different output formats (text, XML, API calls) and targets (console, IDE). Depending on application and project, users might also need control over what items are displayed in which order. It is also obvious this needs to be an extensible mechanism, to adapt to new tools and properties. The JPF report system provides all this, again controlled by JPF’s general configuration mechanism.</p>
+
+<p>The basic concept is that reporting depends on a predefined set of output phases, each of them with a configured, ordered list of topics. The output phases supported by the current system are:</p>
+
+<ul>
+  <li>start - processed when JPF starts</li>
+  <li>transition - processed after each transition</li>
+  <li>property_violation - processed when JPF finds a property violation</li>
+  <li>finished - processed when JPF terminates</li>
+</ul>
+
+<p>There is no standard transition topic yet (but it could be implemented in <code class="highlighter-rouge">PublisherExtensions</code>). The standard <code class="highlighter-rouge">property_violation</code> topics include:</p>
+
+<ul>
+  <li>error - shows the type and details of the property violation found</li>
+  <li>trace - shows the program trace leading to this property violation</li>
+  <li>snapshot - lists each threads status at the time of the violation</li>
+  <li>output - shows the program output for the trace (see above)</li>
+  <li>statistics - shows property statistics information</li>
+</ul>
+
+<p>Last not least, the finished list of topics that usually summarizes the JPF run:</p>
+
+<ul>
+  <li>result - reports if property violations were found, and shows a short list of them</li>
+  <li>statistics - shows overall statistics information</li>
+</ul>
+
+<p>The system consists of three major components: (1) the Reporter, (2) any number of format specific Publisher objects, and (3) any number of tool-, property- and Publisher-specific PublisherExtension objects. Here is the blueprint:</p>
+
+<p>Again, there is separate <a href="../devel/report">report system API</a> documentation if you are interested in JPF development.</p>
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>

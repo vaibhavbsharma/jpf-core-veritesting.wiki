@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      Mangling for MJI # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">Mangling for MJI #</h1>
+  <h1 id="mangling-for-mji">Mangling for MJI</h1>
+<h2 id="mangling-methods">Mangling Methods</h2>
+<p>Suppose your method looks like</p>
+
+<pre><code class="language-{.java}">T1 foo(T2 x, T3 y, ...)
+</code></pre>
+
+<p>where the <code class="highlighter-rouge">Ti</code> are Java types.</p>
+
+<p>If <code class="highlighter-rouge">T1</code> is a primitive type or <code class="highlighter-rouge">void</code>, then the mangled MJI method looks
+like</p>
+
+<pre><code class="language-{.java}">public static T1 foo__MT2MT3...__MT1(...)
+</code></pre>
+
+<p>where the <code class="highlighter-rouge">MTi</code> are the mangled versions of the <code class="highlighter-rouge">Ti</code>.<br />
+Mangling of types is described in the Mangling Types section below. 
+Note that <code class="highlighter-rouge">T1</code> appears twice, once not mangled (<code class="highlighter-rouge">T1</code>) and once mangled
+(<code class="highlighter-rouge">MT1</code>).  The <code class="highlighter-rouge">__</code> is two consecutive underscores: <code class="highlighter-rouge">_</code> followed by
+<code class="highlighter-rouge">_</code>.</p>
+
+<p>As a not-so-special case, if <code class="highlighter-rouge">foo</code> has no arguments, then the mangled method
+will have four consecutive underscores:</p>
+
+<pre><code class="language-{.java}">  `T1 foo()`[[br]]
+</code></pre>
+
+<p>goes to</p>
+
+<pre><code class="language-{.java}">  `public static T1 foo____MT1(...)`
+</code></pre>
+
+<p>If <code class="highlighter-rouge">T1</code> is not a primitive type, then the mangled <code class="highlighter-rouge">MJI</code> method looks like</p>
+
+<pre><code class="language-{.java}">  `public static int foo__MT2MT3...__MT1`
+</code></pre>
+
+<p>where the <code class="highlighter-rouge">MTi</code> are as above.  Note that <code class="highlighter-rouge">T1</code> only appears once in this
+case.  The method’s return type is <code class="highlighter-rouge">int</code>.  As before, a method with no
+arguments gets mangled to something with four consecutive underscores.</p>
+
+<p>Also, the use of generics is ignored when mangling names.</p>
+
+<h2 id="mangling-constructors">Mangling Constructors</h2>
+<p>Constructors are treated as methods named <code class="highlighter-rouge">$init</code> with return type <code class="highlighter-rouge">void</code>.</p>
+
+<h2 id="mangling-static-initializers">Mangling Static Initializers</h2>
+<p>Static initializers are treated as methods named <code class="highlighter-rouge">$clinit</code> with no
+arguments and return type <code class="highlighter-rouge">void</code>.  Thus, their MJI versions always
+have the mangled signature:</p>
+
+<pre><code class="language-{.java}">public static void $clinit____V (MJIEnv env, int clsObjRef)
+</code></pre>
+
+<p>or the equivalent unmangled signature:</p>
+
+<pre><code class="language-{.java}">public static void $clinit (MJIEnv env, int clsObjRef)
+</code></pre>
+
+<h2 id="mangling-types">Mangling Types</h2>
+<ul>
+  <li>
+    <p>Convert primitives and <code class="highlighter-rouge">void</code> as follows</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Java Type</th>
+          <th style="text-align: center">Mangled Type</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code class="highlighter-rouge">boolean</code></td>
+          <td style="text-align: center"><code class="highlighter-rouge">Z</code></td>
+        </tr>
+        <tr>
+          <td><code class="highlighter-rouge">byte</code></td>
+          <td style="text-align: center"><code class="highlighter-rouge">B</code></td>
+        </tr>
+        <tr>
+          <td><code class="highlighter-rouge">char</code></td>
+          <td style="text-align: center"><code class="highlighter-rouge">C</code></td>
+        </tr>
+        <tr>
+          <td><code class="highlighter-rouge">short</code></td>
+          <td style="text-align: center"><code class="highlighter-rouge">S</code></td>
+        </tr>
+        <tr>
+          <td><code class="highlighter-rouge">int</code></td>
+          <td style="text-align: center"><code class="highlighter-rouge">I</code></td>
+        </tr>
+        <tr>
+          <td><code class="highlighter-rouge">long</code></td>
+          <td style="text-align: center"><code class="highlighter-rouge">J</code></td>
+        </tr>
+        <tr>
+          <td><code class="highlighter-rouge">float</code></td>
+          <td style="text-align: center"><code class="highlighter-rouge">F</code></td>
+        </tr>
+        <tr>
+          <td><code class="highlighter-rouge">double</code></td>
+          <td style="text-align: center"><code class="highlighter-rouge">D</code></td>
+        </tr>
+        <tr>
+          <td><code class="highlighter-rouge">void</code></td>
+          <td style="text-align: center"><code class="highlighter-rouge">V</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </li>
+  <li>Convert a non-array reference type <code class="highlighter-rouge">T</code> in package <code class="highlighter-rouge">x.y</code>
+(e.g. <code class="highlighter-rouge">java.lang.String</code>) as follows
+    <ul>
+      <li><code class="highlighter-rouge">x.y.T</code>   –&gt; <code class="highlighter-rouge">Lx_y_T_2</code></li>
+      <li>Example: <code class="highlighter-rouge">java.lang.String</code> –&gt; <code class="highlighter-rouge">Ljava_lang_String_2</code></li>
+    </ul>
+  </li>
+  <li>Convert an array of primitive type <code class="highlighter-rouge">T</code>
+(e.g. <code class="highlighter-rouge">byte[]</code>) as follows:
+    <ul>
+      <li><code class="highlighter-rouge">T[]</code> –&gt; <code class="highlighter-rouge">_3MT</code>  where <code class="highlighter-rouge">MT</code> is the mangled version of <code class="highlighter-rouge">T</code>
+(e.g. for <code class="highlighter-rouge">T=byte</code>, <code class="highlighter-rouge">MT=B</code>)</li>
+      <li>Example: <code class="highlighter-rouge">byte[]</code> –&gt; <code class="highlighter-rouge">_3B</code></li>
+    </ul>
+  </li>
+  <li>Convert an array of reference type <code class="highlighter-rouge">T</code> in package <code class="highlighter-rouge">x.y</code>
+(e.g. <code class="highlighter-rouge">java.lang.String[]</code>) as follows:
+    <ul>
+      <li><code class="highlighter-rouge">x.y.T[]</code> –&gt; <code class="highlighter-rouge">_3Lx_y_T_2</code></li>
+      <li>Example: <code class="highlighter-rouge">java.lang.String[]</code> –&gt; <code class="highlighter-rouge">_3Ljava_lang_String_2</code></li>
+    </ul>
+  </li>
+</ul>
+
+<h2 id="method-examples">Method Examples</h2>
+
+<p><code class="highlighter-rouge">void</code> return type, single primitive argument:</p>
+
+<pre><code class="language-{.java}">  public static void resetCounter(int id)
+--&gt;
+  public static final void resetCounter__I__V(MJIEnv env, int objref, int id)
+</code></pre>
+
+<p>Primitive return type, no arguments:</p>
+
+<pre><code class="language-{.java}">  public native boolean isArray()
+--&gt;
+  public static boolean isArray____Z(MJIEnv env, int objref)
+</code></pre>
+
+<p>Primitive return type, single primitive argument:</p>
+
+<pre><code class="language-{.java}">  public static double abs(double a)
+--&gt;
+  public static double abs__D__D(MJIEnv env, int clsObjRef, double a)
+</code></pre>
+
+<p>Primitive return type, two primitive arguments:</p>
+
+<pre><code class="language-{.java}">  public static long min(long a, long b)
+--&gt; 
+  public static long min__JJ__J(MJIEnv env, int clsObjRef, long a, long b)
+</code></pre>
+
+<p><code class="highlighter-rouge">void</code> return type, arguments include an array of a primitive type:</p>
+
+<pre><code class="language-{.java}">  public native void write (byte[] buf, int off, int len);
+--&gt;
+  public static void write___3BII__V(MJIEnv env, int objref,
+                                     int bufRef, int off, int len)
+</code></pre>
+
+<p><code class="highlighter-rouge">void</code> return type, argument is an array of a reference type:</p>
+
+<pre><code class="language-{.java}">   public static void print(String s)
+--&gt;
+  public static void print___3Ljava_lang_String_2__V(MJIEnv env, int clsRef, int argsRef)
+</code></pre>
+
+<p>Array of reference types returned, no arguments:</p>
+
+<pre><code class="language-{.java}">  public native Annotation[] getAnnotations()
+--&gt;
+  public static int getAnnotations_____3Ljava_lang_annotation_Annotation_2(MJIEnv env, int robj)
+</code></pre>
+<p>Notice there are 5 underscores before the <code class="highlighter-rouge">3L</code>: two marking the
+   arguments, two marking the return type, and one from the <code class="highlighter-rouge">_3</code>
+   signalling an array.</p>
+
+<p>Array of reference types using generics returned, no arguments:</p>
+
+<pre><code class="language-{.java}">  public native Class&lt;?&gt;[] getParameterTypes()
+--&gt;
+  public static int getParameterTypes_____3Ljava_lang_Class_2(MJIEnv env, int objref)
+</code></pre>
+
+<p>Note: the use of generics is ignored in the mangling.</p>
+
+<h2 id="constructor-examples">Constructor Examples</h2>
+
+<p>Constructors are treated as though they were methods named <code class="highlighter-rouge">$init</code>
+returning <code class="highlighter-rouge">void</code>, so the method examples above should also be helpful
+for constructors.  Here are a few more examples.</p>
+
+<p>In the class <code class="highlighter-rouge">ConsoleOutputStream</code>:</p>
+
+<pre><code class="language-{.java}">  public ConsoleOutputStream()
+--&gt;
+  public static void $init____V(MJIEnv env, int objref)
+</code></pre>
+
+<p>In the class <code class="highlighter-rouge">AtomicLongFieldUpdater</code>:</p>
+
+<pre><code class="language-{.java}">  protected AtomicLongFieldUpdater(Class&lt;T&gt; objClass, String fieldName)
+--&gt;
+  public static void $init__Ljava_lang_Class_2Ljava_lang_String_2__V
+                         (MJIEnv env, int objRef,
+                          int tClsObjRef, int fNameRef)
+</code></pre>
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>

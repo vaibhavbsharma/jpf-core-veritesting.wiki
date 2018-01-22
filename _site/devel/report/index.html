@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      The JPF Report API # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">The JPF Report API #</h1>
+  <h1 id="the-jpf-report-api">The JPF Report API</h1>
+<p>The JPF report system consists of three major components:</p>
+
+<ul>
+  <li>the <code class="highlighter-rouge">Reporter</code></li>
+  <li>any number of format specific <code class="highlighter-rouge">Publisher</code> objects</li>
+  <li>any number of tool-, property-, Publisher-specific <code class="highlighter-rouge">PublisherExtension</code> objects</li>
+</ul>
+
+<p>Here is the blueprint:</p>
+
+<p><img src="/graphics/report.svg" alt="Figure: JPF Report System" />{align=center width=800}</p>
+
+<p>The <code class="highlighter-rouge">Reporter</code> is the data collector. It also manages and notifies <code class="highlighter-rouge">Publisher</code> extensions when a certain output phase is reached. The <code class="highlighter-rouge">Publishers</code> are the format (e.g. text, XML) specific output producers, the most prominent one being the <code class="highlighter-rouge">ConsolePublisher</code> (for normal, readable text output on consoles). <code class="highlighter-rouge">PublisherExtensions</code> can be registered for specific <code class="highlighter-rouge">Publishers</code> at startup time, e.g. from Listeners implementing properties or analysis modes such as <code class="highlighter-rouge">DeadlockAnalyzer</code>. This is so common that the <code class="highlighter-rouge">ListenerAdapter</code> actually implements all the required interface methods so that you just have to override the ones you are interested in.</p>
+
+<p>Configuration is quite easy, and involves only a handful of JPF properties that are all in the report category. The first property specifies the Reporter class itself, but is not likely to be redefined unless you have to implement different data collection modes.</p>
+
+<pre><code class="language-{.bash}">report.class=gov.nasa.jpf.report.Reporter
+</code></pre>
+
+<p>The next setting specifies a list of Publisher instances to use, using symbolic names:</p>
+
+<pre><code class="language-{.bash}">report.publisher=console,xml
+</code></pre>
+
+<p>Each of these symbolic names has to have a corresponding class name defined:</p>
+
+<pre><code class="language-{.bash}">report.console.class=gov.nasa.jpf.report.ConsolePublisher
+</code></pre>
+
+<p>Finally, we have to specify for each symbolic publisher name and output phase what topics should be processed in which order, e.g.</p>
+
+<pre><code class="language-{.bash}">report.console.property_violation=error,trace,snapshot
+</code></pre>
+
+<p>Again, the order of these topics matters, and gives you complete control over the report format. As usual, please refer to <code class="highlighter-rouge">defaults.properties</code> for default values.</p>
+
+<p>Publisher classes can have their own, additional properties. For instance, the <code class="highlighter-rouge">ConsolePublisher</code> implementation can be further configured with respect to the information that is included in traces (bytecodes, method names etc.), and to redirect output (file, socket). Please refer to the constructor of this class for further details.</p>
+
+<pre><code class="language-{.bash}"># save report to file
+report.console.file=My_JPF_report
+</code></pre>
+
+<p>All of the involved core classes and interfaces reside in the <code class="highlighter-rouge">gov.nasa.jpf.report</code> package. The most common way to extend the system is to use your own <code class="highlighter-rouge">PublisherExtension</code> implementation, which involves two steps:</p>
+
+<ul>
+  <li>implement the required phase and format specific methods</li>
+  <li>register the extension for a specific Publisher class</li>
+</ul>
+
+<p>The <code class="highlighter-rouge">DeadlockAnalyzer</code> (which is a listener to analyze concurrency defects) can be used as an example of how to do this:</p>
+
+<pre><code class="language-{.java}">public class DeadlockAnalyzer extends ListenerAdapter {
+  ...
+  public DeadlockAnalyzer (Config config, JPF jpf){
+    jpf.addPublisherExtension(ConsolePublisher.class, this);  // (1)
+    ...
+  }
+  ...
+  public void publishPropertyViolation (Publisher publisher) { // (2)
+    PrintWriter pw = publisher.getOut();
+    publisher.publishTopicStart("thread ops " + publisher.getLastErrorId());
+    
+    ... // use 'pw' to generate the output
+  }
+}
+</code></pre>
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>

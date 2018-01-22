@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      Model Java Interface (MJI) # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">Model Java Interface (MJI) #</h1>
+  <h1 id="model-java-interface-mji">Model Java Interface (MJI)</h1>
+<h2 id="purpose">Purpose</h2>
+
+<p>Even if it is just a Java application (i.e. solely consists of Java classes), JPF can be viewed as a Java Virtual Machine (JVM) in itself. The consequence is that (*.class) class files, and even the same files at times, are processed in two different ways in a JVM running JPF</p>
+
+<ul>
+  <li>as ordinary Java classes managed and executed by the host JVM (standard Java library classes, JPF implementation classes)</li>
+  <li>as “modeled” classes managed and processed (verified) by JPF</li>
+</ul>
+
+<p>Class lookup in both layers is based on the CLASSPATH environment variable / command line parameter, but this should not obfuscate the fact that we have to clearly distinguish between these two modes. In particular, JPF (i.e. the “Model” layer) has its own class and object model, which is completely different and incompatible to the (hidden) class and object models of the underlying host JVM executing JPF</p>
+
+<p><img src="/graphics/jpf-layers.svg" alt="Figure 1: JPF Layers" />{align=center width=560}</p>
+
+<p>Each standard JVM supports a so called Java Native Interface (JNI), that is used to delegate execution from the Java level (i.e. JVM controlled bytecode) down into the (platform dependent) native layer (machine code). This is normally used to interface certain functionalities to the platform OS / architecture (e.g. I/O or graphics).</p>
+
+<p>Interestingly enough, there exists a analogous need to lower the “execution” level in JPF, from JPF controlled bytecode into JVM controlled bytecode. According to this analogy, the JPF specific interface is called Model Java interface (MJI).</p>
+
+<p>Even though MJI offers a wide range of applications, there are three major usages for delegating bytecode execution into the host JVM:</p>
+
+<ol>
+  <li>
+    <p>Interception of native methods - without a abstraction lowering mechanism, JPF would be forced to completely ignore native methods, i.e. would fail on applications relying on the side effects of such methods, which is not acceptable (even if  many native methods indeed can be ignored if we restrict the set of verification targets)</p>
+  </li>
+  <li>
+    <p>Interfacing of JPF system level functionality - some system level functions of standard library classes (esp. java.lang.Class, java.lang.Thread) have to be intercepted even if they are not native because they have to affect the JPF internal class, object and thread model (etc. loading classes, creating / starting threads). It should be noted that MJI can also be used to extend the functionality of JPF without changing its implementation.</p>
+  </li>
+  <li>
+    <p>State space reduction - by delegating bytecode execution into the non-state-tracked host JVM, we can cut off large parts of the state space, provided that we know the corresponding method side effects are not relevant for property verification (e.g. <code class="highlighter-rouge">System.out.println(..)</code>)</p>
+  </li>
+</ol>
+
+<p>Besides these standard usages, there exist more exotic applications like collecting information about JPF state space exploration and making it available both to JPF and the verification target.</p>
+
+<h2 id="mji-components">MJI Components</h2>
+
+<p>The basic functionality of MJI consists of a mechanism to intercept method invocations, and delegate them by means of Java reflection calls to dedicated classes. There are two types of classes involved, residing at different layers:</p>
+
+<ul>
+  <li>Model Classes - these classes execute by the VM of JPF, which might be completely unknown to the host JVM</li>
+  <li>Native Peers - these classes, implemented by <code class="highlighter-rouge">NativePeer</code> subclasses, contain the implementations of the methods to intercept, and to execute by the host JVM</li>
+</ul>
+
+<p>As part of the JPF implementation, MJI automatically takes care of determining which method invocations have to be intercepted by looking up the corresponding native peer methods</p>
+
+<p><img src="/graphics/mji-functions.svg" alt="Figure 2: MJI Functions" />{align=center width=600}</p>
+
+<p>This would not be very useful without being able to access the JPF object model (or other JPF intrinsics), from inside the native peer methods. Instead of requiring all native peers implementation to reside in a JPF internal package, there exists an interface class <code class="highlighter-rouge">MJIEnv</code> that provide access to the JPF internal structure in a controlled way. <code class="highlighter-rouge">NativePeer</code> classes  residing in <code class="highlighter-rouge">gov.nasa.jpf.vm</code> (i.e. the same package as <code class="highlighter-rouge">MJIEnv</code>) can reach all internal JPF features. Outside this package, the available API in <code class="highlighter-rouge">MJIEnv</code> is mostly restricted to the access JPF object (getting and setting values).</p>
+
+<p><img src="/graphics/mji-call.svg" alt="Figure 3: MJI Call Sequence" />{align=center width=580}</p>
+
+<p>Before a native peer method can be used, JPF has to establish the correspondence between the model class and the native peer. This takes place at load time of the model class. MJI uses a special name mangling scheme to lookup native peers, using the model class package name and class name to deduce the native peer class name.</p>
+
+<p><img src="/graphics/mji-mangling.svg" alt="Figure 3: MJI name mangling" />{align=center width=560}</p>
+
+<p>Since the model class package is encoded in the native peer name, the package of the native peer can be chosen freely. In analogy to JNI, native peers methods names include the signature of the model method by encoding its parameter types. If there is no potential ambiguity, i.e. mapping from native peer methods to model class methods is unique, signature encoding is not required.</p>
+
+<p>Each native peer, which is an instance of a <code class="highlighter-rouge">NativePeer</code> subclass, is associated with exactly one <code class="highlighter-rouge">ClassInfo</code> instance.
+All the native peer methods to be intercepted have to be <code class="highlighter-rouge">public</code> and annotated with <code class="highlighter-rouge">gov.nasa.jpf.annotation.MJI</code>. 
+Moreover, MJI requires them to have two parameters:</p>
+
+<ul>
+  <li>An instance of <code class="highlighter-rouge">MJIEnv</code> which can be used to access JPF internal constructs</li>
+  <li>An integer which is a handle for the corresponding JPF <code class="highlighter-rouge">this</code> object (or the <code class="highlighter-rouge">java.lang.Class</code> object in case of a static method) including the method to be intercepted</li>
+</ul>
+
+<p>See <a href="mji/mangling">Mangling for MJI</a> for more details and examples of mangling.</p>
+
+<p>Going beyond the JNI analogy, MJI can also be used to intercept</p>
+
+<ul>
+  <li>non-native methods (i.e. the lookup process is driven by the methods found in the native peer, not the <code class="highlighter-rouge">native</code> attributes in the model class. This can be particularly useful in case the class is used from both as a model class and a JVM class (e.g. <code class="highlighter-rouge">gov.nasa.jpf.vm.Verify</code>), using a method body that directly refers to the native peer</li>
+  <li>class initialization (the corresponding native peer method has to be named <code class="highlighter-rouge">$clinit(MJIEnv env, int clsRef)</code>)</li>
+  <li>constructors (the corresponding native peer method has to be named <code class="highlighter-rouge">$init__&lt;sig&gt;(MJIEnv env,int objRef, &lt;ctor-params&gt;)</code> and the normal signature mangling rules apply)</li>
+</ul>
+
+<p>It is important to note that type correspondence does NOT include references. All references (object types) on the JPF side are transformed in handles (int values) on the JVM side. The passed in <code class="highlighter-rouge">MJIEnv</code> parameter has to be used to convert/analyze the JPF object. Since MJI per default uses the standard Java reflection call mechanism, there is a significant speed penalty (lookup, parameter conversion etc.), which again is a analogy to JNI.</p>
+
+<p>Even if it is not directly related to MJI, it should be mentioned that some JPF specific model classes cannot be loaded via the CLASSPATH (e.g. <code class="highlighter-rouge">java.lang.Class</code>), since they contain JPF based code that is not compatible with the host JVM (e.g. relying on native methods that refer to JPF functionality). Such classes should be kept in separate directories / jars that are specified with the JPF command line option <code class="highlighter-rouge">-jpf-bootclasspath</code> or <code class="highlighter-rouge">-jpf-classpath</code>. This is mostly the case for system classes. On the other hand, model classes don’t have to be JPF specific. It is perfectly fine to provide a native peer for a standard Java class (e.g. <code class="highlighter-rouge">java.lang.Character</code>), if only certain methods from that standard class needs to be intercepted. Native peers can contain any number of non-“native” methods and fields, but those should not be annotated with <code class="highlighter-rouge">@MJI</code> to avoid lookup problems.</p>
+
+<h2 id="tools">Tools</h2>
+
+<p>To ease the tedious process of manually mangle method names, MJI includes a tool to automatically create skeletons of native peers from a given Model class, called <code class="highlighter-rouge">GenPeer</code>. The translation process uses Java reflection, i.e. the model class needs to be in the CLASSPATH and is specified in normal dot notation (i.e. not as a file).</p>
+
+<p><img src="/graphics/genpeer.svg" alt="Figure 4: The GenPeer tool" />{align=center width=470}</p>
+
+<p>There exist a number of command line options that can be displayed by calling <code class="highlighter-rouge">GenPeer</code> without arguments. <code class="highlighter-rouge">GenPeer</code> per default writes to stdout, i.e. the output has to be redirected into a file.</p>
+
+<p>Since method invocation by reflection used to be a slow operation, we previously also had a tool called <code class="highlighter-rouge">GenPeerDispatcher</code>, which used method signature hash-codes to explicitly dispatch native peer methods. With recent improvements in JVM performance, this tool became obsolete.</p>
+
+<h2 id="example">Example</h2>
+
+<p>The following example is an excerpt of a JPF regression test, showing how to intercept various different method types, and using <code class="highlighter-rouge">MJIEnv</code> to access JPF objects.</p>
+
+<h3 id="model-class-jpf-side">Model class (JPF side)</h3>
+
+<p>This is executed by JPF, which means it needs to be in JPF’s  <code class="highlighter-rouge">vm.classpath</code> setting.</p>
+
+<pre><code class="language-{.java}">public class TestNativePeer {
+    static int sdata;
+    
+    static {
+      // only here to be intercepted
+    }
+    
+    int idata;
+    
+    TestNativePeer (int data) {
+      // only here to be intercepted
+
+    }
+  
+    public void testClInit () {
+      if (sdata != 42) {
+        throw new RuntimeException("native 'clinit' failed");
+      }
+    }
+
+    public void testInit () {
+      TestNativePeer t = new TestNativePeer(42);
+
+      if (t.idata != 42) {
+        throw new RuntimeException("native 'init' failed");
+      }
+    }
+
+    native int nativeInstanceMethod (double d, char c, boolean b, int i);
+
+    public void testNativeInstanceMethod () {
+
+      int res = nativeInstanceMethod(2.0, '?', true, 40);
+      if (res != 42) {
+        throw new RuntimeException("native instance method failed");
+      }
+    }
+    
+    native long nativeStaticMethod (long l, String s);
+
+    public void testNativeStaticMethod () {
+      long res =  nativeStaticMethod(40, "Blah");
+
+      if (res != 42) {
+        throw new RuntimeException("native instance method failed");
+
+      }
+    }
+    
+    native void nativeException ();
+    
+    public void testNativeException () {
+      try {
+        nativeException();
+      } catch (UnsupportedOperationException ux) {
+        String details = ux.getMessage();
+
+        if ("caught me".equals(details)) {
+          return;
+        } else {
+          throw new RuntimeException("wrong native exception details: " +
+                                     details);
+        }
+      } catch (Throwable t) {
+        throw new RuntimeException("wrong native exception type: " +
+                                   t.getClass());
+      }
+
+      throw new RuntimeException("no native exception thrown");
+    }
+  }
+</code></pre>
+
+<h3 id="native-peer-class-host-vm-side">Native Peer class (host VM side)</h3>
+
+<p>This is executed by the host VM (i.e. at the same level like JPF itself), so make sure it is in your CLASSPATH.</p>
+
+<pre><code class="language-{.java}">public class JPF_gov_nasa_jpf_vm_TestNativePeer {
+
+    @MJI
+    public static void $clinit (MJIEnv env, int rcls) {
+      env.setStaticIntField(rcls, "sdata", 42);
+    }
+
+    @MJI
+    public static void $init__I (MJIEnv env, int robj, int i) {
+      env.setIntField(robj, "idata", i);
+    }
+
+    // preferably use full signature mangling
+    @MJI
+    public static int nativeInstanceMethod__DCZI__I (MJIEnv env, int robj,
+                                            double d, char c,
+                                            boolean b, int i) {
+      if ((d ## 2.0) &amp;&amp; (c  ## '?') &amp;&amp; b) {
+        return i + 2;
+      }
+      return 0;
+    }
+
+    //..but it also works without, if there is no overloading (don't be lazy!) 
+    @MJI
+    public static long nativeStaticMethod (MJIEnv env, int rcls,
+                                           long l, int stringRef) {
+      String s = env.getStringObject(stringRef);
+      if ("Blah".equals(s)) {
+        return l + 2;
+      }
+      return 0;
+    }
+
+    @MJI
+    public static void nativeException____V (MJIEnv env, int robj) {
+      env.throwException("java.lang.UnsupportedOperationException",
+                         "caught me");
+    }
+  }
+</code></pre>
+
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>

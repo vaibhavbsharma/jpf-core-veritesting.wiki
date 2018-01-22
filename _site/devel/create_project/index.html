@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+  <head>
+  <link href="http://gmpg.org/xfn/11" rel="profile">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+
+  <!-- Enable responsiveness on mobile devices-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+
+  <title>
+    
+      Creating a New JPF Module # &middot; JPF-Core
+    
+  </title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/public/css/poole.css">
+  <link rel="stylesheet" href="/public/css/syntax.css">
+  <link rel="stylesheet" href="/public/css/lanyon.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=PT+Serif:400,400italic,700%7CPT+Sans:400">
+
+  <!-- Icons -->
+  <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/public/apple-touch-icon-precomposed.png">
+  <link rel="shortcut icon" href="/public/favicon.ico">
+
+  <!-- RSS -->
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/atom.xml">
+</head>
+
+
+  <body>
+
+    <!-- Target for toggling the sidebar `.sidebar-checkbox` is for regular
+     styles, `#sidebar-checkbox` for behavior. -->
+<input type="checkbox" class="sidebar-checkbox" id="sidebar-checkbox">
+
+<!-- Toggleable sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-item">
+    <p>JPF is an extensible software model checking framework for Java™ bytecode programs</p>
+  </div>
+
+  <nav class="sidebar-nav">
+    <!-- <a class="sidebar-nav-item" href="/">Home</a> -->
+
+    
+
+
+  <a class="sidebar-nav-item active"  href="/index">Home</a>
+
+  <a class="sidebar-nav-item active"  href="/intro/index">Introduction</a>
+
+  <a class="sidebar-nav-item active"  href="/install/index">How to obtain and install JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/user/index">How to use JPF</a>
+
+  <a class="sidebar-nav-item active"  href="/devel/index">Developer guide</a>
+
+  <a class="sidebar-nav-item active"  href="/jpf-core/index">JPF core project</a>
+
+  <a class="sidebar-nav-item active"  href="/papers/index">Related research</a>
+
+
+    <!-- <a class="sidebar-nav-item" href="/archive/v1.0.0.zip">Download</a>
+    <a class="sidebar-nav-item" href="">GitHub project</a>
+    <span class="sidebar-nav-item">Currently v1.0.0</span> -->
+  </nav>
+
+  <div class="sidebar-item">
+    <p>
+      &copy; 2018. All rights reserved.
+    </p>
+  </div>
+</div>
+
+
+    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
+         content to avoid any CSS collisions with our real content. -->
+    <div class="wrap">
+      <div class="masthead">
+        <div class="container">
+          <h3 class="masthead-title">
+            <a href="/" title="Home">JPF-Core</a>
+            <small></small>
+          </h3>
+        </div>
+      </div>
+
+      <div class="container content">
+        <div class="page">
+  <h1 class="page-title">Creating a New JPF Module #</h1>
+  <h1 id="creating-a-new-jpf-module">Creating a New JPF Module</h1>
+
+<p>So what do you have to do to create a new JPF module? For a quick shortcut to setting up <em>most</em> things,  use the <code class="highlighter-rouge">create_project</code> script of the <a href="wiki:projects/jpf-template">jpf-template module</a>.</p>
+
+<p>However, jpf-template cannot do everything for you, so see below for more information on how to finish setting up your new project.</p>
+
+<p>Several steps are involved:</p>
+
+<h3 id="1-get-familiar-with-the-jpf-configuration">1. get familiar with the JPF configuration</h3>
+<p>You need to understand how your project will be looked up and initialized during JPF startup, and the place to learn that is the <a href="../user/config">JPF configuration</a> page. Once you know what <em><a href="../install/site-properties">site properties</a></em> and <em>project properties</em> are, you can proceed.</p>
+
+<h3 id="2-get-familiar-with-the-standard-jpf-project-layout">2. get familiar with the standard JPF project layout</h3>
+<p>Although this is mostly convention, and you can deviate if you really need to, please try hard not to.</p>
+
+<p>You can get the details from the <a href="modules">JPF Runtime Modules</a> page, but the essence is that each project has two (possible) major build artifacts:</p>
+
+<ul>
+  <li><code class="highlighter-rouge">jpf-&lt;module&gt;.jar</code> - executed by the host (platform) VM (contains main classes and peers)</li>
+  <li><code class="highlighter-rouge">jpf-&lt;module&gt;-classes.jar</code> - executed by JPF (contains modeled classes)</li>
+</ul>
+
+<p>Consequently, your sources are kept in <code class="highlighter-rouge">src/main</code>, <code class="highlighter-rouge">src/peers</code>, <code class="highlighter-rouge">src/classes</code>, <code class="highlighter-rouge">src/annotations</code>, <code class="highlighter-rouge">src/tests</code> and <code class="highlighter-rouge">src/examples</code>. You might only have some of these, but please provide regression tests so that people can check if your project works as expected.</p>
+
+<p>All 3rd party code that is required at runtime goes into a <code class="highlighter-rouge">lib</code> directory.</p>
+
+<p>We keep potential annotations separate (and provide additional <code class="highlighter-rouge">jpf-&lt;module&gt;-annotations.jar</code>) so that external projects (systems under test) can use them without relying on all JPF classes to be in their <code class="highlighter-rouge">classpath</code>. The idea is that this jar does not contain any code which could alter the system under test behavior if you execute it outside of JPF.</p>
+
+<p>&lt;The <code class="highlighter-rouge">tools</code> directory contains 3rd party libraries and tools that are used at build-time. For convenience reasons, we usually copy the small <code class="highlighter-rouge">RunJPF.jar</code> from the jpf-core in here, so that you can easily run JPF from the command line without the need for platform specific scripts or links, but that is completely optional.&gt;</p>
+
+<h3 id="3-create-a-jpfproperties-file">3. create a jpf.properties file</h3>
+<p>Within the root directory of each JPF module a project properties file is needed which is named <code class="highlighter-rouge">jpf.properties</code>. It contains the path settings the host VM and JPF need to know about at runtime. It looks like this:</p>
+
+<pre><code class="language-{.bash}"># standard header
+&lt;module-name&gt; = ${config_path}
+
+# classpath elements for the host VM (java)
+&lt;module-name&gt;.native_classpath = build/&lt;module-name&gt;.jar;lib/...
+
+# classpath elements for JPF
+&lt;module-name&gt;.classpath = build/&lt;module-name&gt;-classes.jar;...
+
+# sources JPF should know about when creating traces etc.
+&lt;module-name&gt;.sourcepath = src/classes;...
+</code></pre>
+
+<p>You can add other JPF properties, but be aware of that this is always processed during JPF startup if you add your module to the <code class="highlighter-rouge">extensions</code> list in your <a href="../install/site-properties">site.properties</a>, and might conflict with other JPF modules. For this reason you should only add your module to <code class="highlighter-rouge">extensions</code> if you know it will always be used.</p>
+
+<h3 id="4-create-your-buildxml">4. create your build.xml</h3>
+<p>Our build process is <a href="http://ant.apache.org/">Ant</a> based, hence we need a <code class="highlighter-rouge">build.xml</code> file. The standard targets are</p>
+
+<ul>
+  <li><code class="highlighter-rouge">clean</code></li>
+  <li><code class="highlighter-rouge">compile</code></li>
+  <li><code class="highlighter-rouge">build</code> (the default, creates the jars and hence depends on compile)</li>
+  <li><code class="highlighter-rouge">test</code> (run JUnit regression tests, depends on build)</li>
+  <li><code class="highlighter-rouge">dist</code> (creates a binary-only distribution)</li>
+</ul>
+
+<p>If you stick to the general layout, you can use a template like the one attached to this page (of course you need to replace <code class="highlighter-rouge">&lt;your-project-name&gt;</code>).</p>
+
+<p>Please note how <code class="highlighter-rouge">site.properties</code> and <code class="highlighter-rouge">jpf.properties</code> can be used from within the <code class="highlighter-rouge">build.xml</code> (Ant understands a subset of the JPF property syntax), which means you don’t have to explicitly add the jars of other JPF components you depend on (at least jpf-core). You can reference them symbolically like this:</p>
+
+<pre><code class="language-{.xml}">  &lt;property file="${user.home}/.jpf/site.properties"/&gt;
+  &lt;property file="${jpf-core}/jpf.properties"/&gt;
+  ..
+  &lt;!-- generic classpath settings --&gt;
+  &lt;path id="lib.path"&gt;
+
+    &lt;!-- our own classes and libs come first --&gt;
+    &lt;pathelement location="build/main"/&gt;
+    ...
+    &lt;fileset dir="."&gt;
+  	    &lt;include name="lib/*.jar"/&gt;
+    &lt;/fileset&gt;
+
+    &lt;!-- add in what we need from the core --&gt;
+    &lt;pathelement path="${jpf-core.native_classpath}"/&gt;
+  &lt;/path&gt;
+  ...
+</code></pre>
+
+<h3 id="5-add-your-module-to-your-siteproperties">5. add your module to your site.properties</h3>
+<p>This is optional, you only need to do this if you want to be able to run your JPF module outside its own directory. If so, add an entry to your <a href="../install/site-properties">site properties file</a> that looks like this:</p>
+
+<pre><code class="language-{.bash}">...
+&lt;module-name&gt; = &lt;path to your JPF extension module&gt;
+...
+</code></pre>
+
+<h3 id="6-publish-your-repository">6. publish your repository</h3>
+<p>You can publish this wherever you want (<a href="http://sourceforge.net">sourceforge</a>, <a href="http://bitbucket.org">bitbucket</a>, <a href="http://code.google.com">google code</a>, or <a href="http://github.com">github</a> are suitable free site supporting Mercurial), or ask us to host it on the JPF server. If you decide to use a 3rd party hosting service, please let us/the JPF community know about it (e.g. by posting to the mailing list at <a href="https://groups.google.com/forum/#!forum/java-pathfinder">java-pathfinder@googlegroups.com</a>.</p>
+
+</div>
+
+      </div>
+    </div>
+
+    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
+
+    <script>
+      (function(document) {
+        var toggle = document.querySelector('.sidebar-toggle');
+        var sidebar = document.querySelector('#sidebar');
+        var checkbox = document.querySelector('#sidebar-checkbox');
+
+        document.addEventListener('click', function(e) {
+          var target = e.target;
+
+          if(!checkbox.checked ||
+             sidebar.contains(target) ||
+             (target === checkbox || target === toggle)) return;
+
+          checkbox.checked = false;
+        }, false);
+      })(document);
+    </script>
+  </body>
+</html>
