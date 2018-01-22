@@ -8,11 +8,11 @@ This page is our primary source of documentation, and is divided into the follow
    ---
 
   * [Introduction](intro_index) -- a brief introduction into model checking and JPF
-    * [What is JPF?](intro/what_is_jpf)
-    * [Testing vs. Model Checking](intro/testing_vs_model_checking)
-         - [Random value example](intro/random_example)
-         - [Data race example](intro/race_example)
-    * [JPF key features](intro/classification)
+    * [What is JPF?](what_is_jpf)
+    * [Testing vs. Model Checking](testing_vs_model_checking)
+         - [Random value example](random_example)
+         - [Data race example](race_example)
+    * [JPF key features](classification)
     
     ---
 
