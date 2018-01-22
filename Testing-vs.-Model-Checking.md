@@ -1,4 +1,4 @@
-# Testing vs. Model Checking #
+
 
 So what JPF does is test our program for defects? No, it usually does more, at least when used as a model checker. How does testing differ from model checking?
 
