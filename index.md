@@ -7,7 +7,7 @@ This page is our primary source of documentation, and is divided into the follow
 
    ---
 
-  * [Introduction](intro/index) -- a brief introduction into model checking and JPF
+  * [Introduction](intro_index) -- a brief introduction into model checking and JPF
     * [What is JPF?](intro/what_is_jpf)
     * [Testing vs. Model Checking](intro/testing_vs_model_checking)
          - [Random value example](intro/random_example)
